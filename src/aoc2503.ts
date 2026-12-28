@@ -1,17 +1,12 @@
-import { NotImplemented, run } from 'aoc-copilot';
+import { run } from 'aoc-copilot';
 
-async function solve(
-    inputs: string[], // Contents of the example or actual inputs
-    part: number,     // Indicates whether the solver is being called for part 1 or 2 of the puzzle
-    test: boolean,    // Indicates whether the solver is being run for an example or actual input
-    additionalInfo?: { [key: string]: string } // Additional info for some puzzles with multiple examples
-): Promise<number | bigint | string> {
-    let answer: number | bigint | string = 0;
+async function solve(inputs: string[], part: number) {
 
+    let totalJolts = 0;
     for (let bank of inputs) {
         const batteries = bank.split('').map(Number);
         let jolts = '';
-        // Find the largest number in a sliding window that guarantees we wind up with a number of the desired length
+        // Find the largest number in a sliding window that guarantees we wind up with a 2 or 12 digit number
         for (let start = 0, end = bank.length - (part === 1 ? 1 : 11); jolts.length < (part === 1 ? 2 : 12); ) {
             const max = Math.max(...batteries.slice(start, end));
             const maxIndex = batteries.slice(start, end).indexOf(max);
@@ -22,10 +17,10 @@ async function solve(
                 end++
             }
         }
-        answer += parseInt(jolts);
+        totalJolts += parseInt(jolts);
     }
 
-    return answer;
+    return totalJolts;
 }
 
 run(__filename, solve);

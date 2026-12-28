@@ -1,5 +1,6 @@
 {
   "name": "aoc25",
+  "type": "module",
   "version": "1.0.0",
   "description": "Advent of Code 2025",
   "main": "index.js",
@@ -27,3 +28,4 @@
     "typescript": "^5.9.3"
   }
 }
+

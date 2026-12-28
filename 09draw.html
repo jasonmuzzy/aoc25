@@ -36,7 +36,9 @@
     <canvas id="canvas" width="1920" height="1080"></canvas>
     <div id="info">Loading...</div>
 
-    <script>
+    <script type="module">
+        import { buildVisualizationData } from './dist/aoc2509-viz.js';
+        
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const info = document.getElementById('info');
@@ -63,82 +65,42 @@
                     return { x, y };
                 });
 
-                // Each point is followed by another point on the same row or column, forming walls
-                const walls = points
-                    .map(({ x: x1, y: y1 }, i, a) => {
-                        const { x: x2, y: y2 } = a[(i + 1) % a.length]; // Last point wraps around to first
-                        return {
-                            end1: { x: Math.min(x1, x2), y: Math.min(y1, y2) }, // Sort based on the non-matching
-                            end2: { x: Math.max(x1, x2), y: Math.max(y1, y2) }, // coordinate: x or y
-                            type: x1 === x2 ? 'v' : 'h'
-                        };
-                    });
-
-                // Allocate each wall to the Y-indices it appears on
-                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-                const ys = [];
-                walls.forEach((wall, i, a) => {
-                    minX = Math.min(minX, wall.end1.x, wall.end2.x);
-                    maxX = Math.max(minX, wall.end1.x, wall.end2.x);
-                    minY = Math.min(minY, wall.end1.y, wall.end2.y);
-                    maxY = Math.max(maxY, wall.end1.y, wall.end2.y);
-                    if (wall.type === 'h') {
-                        (ys[wall.end1.y] ??= []).push(wall);
-                    } else {
-                        for (let y = wall.end1.y + 1; y < wall.end2.y; y++) {
-                            (ys[y] ??= []).push(wall);
-                        }
-                    }
-                    wall.prev = a.at(i - 1);
-                    wall.next = a[(i + 1) % a.length];
-                });
-
-                const outsides = [];
-                ys.forEach((walls, y) => {
-                    walls.sort((a, b) => a.end1.x - b.end1.x); // Sort left to right
-                    let x = minX;
-                    let outside = true;
-                    for (let wall of walls) {
-                        const plateau = wall.type === 'h' && (
-                            (wall.prev?.end1.y === wall.end1.y && wall.next?.end1.y === wall.end1.y) || // Negative plateau
-                            (wall.prev?.end2.y === wall.end1.y && wall.next?.end2.y === wall.end1.y)    // Positive plateau
-                        );
-                        if (outside) {
-                            (outsides[y] ??= []).push([x, wall.end1.x - 1]);
-                        }
-                        x = wall.end2.x + 1;
-                        outside = plateau
-                            ? outside   // Plateaus don't change the inside/outside status
-                            : !outside;
-                    }
-                    if (outside) {
-                        (outsides[y] ??= []).push([x, maxX]);
-                    }
-                });
+                // Build visualization data with walls and filled grid
+                const { points: origPoints, walls, grid, minX, maxX, minY, maxY, xs, ys } = buildVisualizationData(points);
 
                 // Function to convert canvas coordinates back to world coordinates
                 window.toWorld = function (canvasX, canvasY) {
-                    const x = ((canvasX - panX) / zoom - offsetX) / scale + minX;
-                    const y = ((canvasY - panY) / zoom - offsetY) / scale + minY;
-                    return { x, y };
+                    const compressedX = ((canvasX - panX) / zoom - offsetX) / scale;
+                    const compressedY = ((canvasY - panY) / zoom - offsetY) / scale;
+                    
+                    // Find the original coordinates by searching the maps
+                    let worldX = minX;
+                    let worldY = minY;
+                    for (const [orig, comp] of xs.entries()) {
+                        if (comp === Math.floor(compressedX)) worldX = orig;
+                    }
+                    for (const [orig, comp] of ys.entries()) {
+                        if (comp === Math.floor(compressedY)) worldY = orig;
+                    }
+                    return { x: worldX, y: worldY };
                 };
 
                 // Scale to fit canvas with padding
                 const padding = 40;
-                const scaleX = (canvas.width - 2 * padding) / (maxX - minX);
-                const scaleY = (canvas.height - 2 * padding) / (maxY - minY);
+                const scaleX = (canvas.width - 2 * padding) / grid[0].length;
+                const scaleY = (canvas.height - 2 * padding) / grid.length;
                 const scale = Math.min(scaleX, scaleY);
 
-                // Center the content in the available space
-                const scaledWidth = (maxX - minX) * scale;
-                const scaledHeight = (maxY - minY) * scale;
+                // Center the content
+                const scaledWidth = grid[0].length * scale;
+                const scaledHeight = grid.length * scale;
                 const offsetX = (canvas.width - scaledWidth) / 2;
                 const offsetY = (canvas.height - scaledHeight) / 2;
 
-                function toCanvas(p) {
+                function toCanvas(cx, cy) {
                     return {
-                        x: (p.x - minX) * scale + offsetX,
-                        y: (p.y - minY) * scale + offsetY
+                        x: cx * scale + offsetX,
+                        y: cy * scale + offsetY
                     };
                 }
 
@@ -152,40 +114,39 @@
                     ctx.translate(panX, panY);
                     ctx.scale(zoom, zoom);
 
-                    // Draw connections
+                    // Draw filled area (inside)
+                    ctx.fillStyle = '#1a7a1a';
+                    for (let y = 0; y < grid.length; y++) {
+                        for (let x = 0; x < grid[y].length; x++) {
+                            if (grid[y][x] === 1) {
+                                const cp = toCanvas(x, y);
+                                ctx.fillRect(cp.x, cp.y, scale, scale);
+                            }
+                        }
+                    }
+
+                    // Draw walls
                     ctx.strokeStyle = '#00ff00';
                     ctx.lineWidth = 1 / zoom;
 
                     walls.forEach(wall => {
-                        const p1 = toCanvas(wall.end1);
-                        const p2 = toCanvas(wall.end2);
+                        const p1 = toCanvas(wall.x1, wall.y1);
+                        const p2 = toCanvas(wall.x2, wall.y2);
                         ctx.beginPath();
                         ctx.moveTo(p1.x, p1.y);
                         ctx.lineTo(p2.x, p2.y);
                         ctx.stroke();
                     });
 
-                    // Draw points
+                    // Draw original points
                     ctx.fillStyle = '#ff0000';
-                    points.forEach(point => {
-                        const cp = toCanvas(point);
+                    origPoints.forEach(point => {
+                        const cx = xs.get(point.x) ?? 0;
+                        const cy = ys.get(point.y) ?? 0;
+                        const cp = toCanvas(cx, cy);
                         ctx.beginPath();
-                        ctx.arc(cp.x, cp.y, 2 / zoom, 0, Math.PI * 2);
+                        ctx.arc(cp.x, cp.y, 3 / zoom, 0, Math.PI * 2);
                         ctx.fill();
-                    });
-
-                    // Draw outside
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 1 / zoom;
-                    outsides.forEach((ranges, y) => {
-                        ranges.forEach(([x1, x2]) => {
-                            const p1 = toCanvas({ x: x1, y });
-                            const p2 = toCanvas({ x: x2, y });
-                            ctx.beginPath();
-                            ctx.moveTo(p1.x, p1.y);
-                            ctx.lineTo(p2.x, p2.y);
-                            ctx.stroke();
-                        });
                     });
 
                     ctx.restore();

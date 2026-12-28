@@ -1,26 +1,24 @@
 {
   "compilerOptions": {
-    // "allowSyntheticDefaultImports": true,
     "declaration": true,
     "declarationMap": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "lib": ["ESNext"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "module": "ESNext",
+    "moduleResolution": "node",
     "noImplicitAny": true,
+    "rootDir": "./src",
     "outDir": "./dist",
-    // "rootDir": "./src",
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
-    "target": "ESNext",
-    "baseUrl": ".",
-    "paths": {
-      "linked-module-name": ["node_modules/aoc-copilot/src"],
-      "linked-module-name/*": ["node_modules/aoc-copilot/src/*"]
-    }
+    "target": "ESNext"
   },
   "exclude": ["node_modules", "dist", "test"]
 }
+
+
+
